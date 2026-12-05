@@ -1,0 +1,5 @@
+out/
+.pixi/
+.snakemake/
+.test/
+__pycache__/

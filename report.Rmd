@@ -1,0 +1,70 @@
+---
+title: "QRData in a sealed room"
+format:
+  html:
+    embed-resources: true
+    toc: true
+execute:
+  echo: false
+  warning: false
+---
+
+```{r}
+library(ggplot2)
+m <- jsonlite::fromJSON("manifest.json")
+runs <- read.delim(m$inputs$runs_tsv[1])
+qs <- read.delim(m$inputs$questions_tsv[1], quote = "")
+runs$sample <- sprintf("n=%s seed=%s", runs$n, runs$seed)
+qs$sample <- sprintf("n=%s seed=%s", qs$n, qs$seed)
+theme_set(theme_minimal(base_size = 13))
+```
+
+QRData ([Liu et al., 2024](https://github.com/xxxiaol/QRData)): statistical and causal reasoning over small data
+files. Each agent answered `r sum(runs$questions)` questions over `r nrow(runs)` runs, one swissroom room per
+question. An answer is correct when a number is within 3% of the key, or when it starts with the keyed choice.
+
+## Accuracy
+
+```{r}
+#| fig-height: 3.5
+ggplot(runs, aes(accuracy, model, fill = sample)) +
+  geom_col(position = position_dodge2(preserve = "single")) +
+  geom_text(aes(label = sprintf("%d/%d", correct, questions)), position = position_dodge2(width = 0.9, preserve = "single"), hjust = -0.15) +
+  scale_x_continuous(limits = c(0, 1.1), breaks = seq(0, 1, 0.25), labels = scales::percent) +
+  labs(x = "correct", y = NULL, fill = NULL)
+```
+
+```{r}
+knitr::kable(runs[, c("harness", "model", "sample", "questions", "answered", "correct", "accuracy",
+                      "accuracy_numerical", "accuracy_multiple_choice", "recognised", "errors", "actions", "cost_usd")],
+             col.names = c("harness", "model", "sample", "questions", "answered", "correct", "accuracy",
+                           "numerical", "multiple choice", "recognised", "errors", "actions", "cost (USD)"))
+```
+
+`recognised` counts the questions where the agent said it had seen the dataset or question before.
+
+## Question by question
+
+```{r}
+#| fig-height: 4
+ggplot(qs, aes(factor(index), model, fill = correct)) +
+  geom_tile(colour = "white", linewidth = 1) +
+  facet_grid(sample ~ type, scales = "free_x", space = "free_x") +
+  scale_fill_manual(values = c("TRUE" = "#2a9d8f", "FALSE" = "#d1495b", "True" = "#2a9d8f", "False" = "#d1495b"),
+                    labels = c("TRUE" = "correct", "FALSE" = "wrong", "True" = "correct", "False" = "wrong")) +
+  labs(x = "QRData question index", y = NULL, fill = NULL)
+```
+
+```{r}
+knitr::kable(qs[, c("model", "sample", "index", "type", "gold", "answer", "correct", "recognised", "steps", "actions", "cost_usd", "error")],
+             row.names = FALSE)
+```
+
+## Where the runs are
+
+The transcript, system-call trace and network log of every question are under `runs/` in each of these folders
+(open them with `swissroom-watch`):
+
+```{r}
+knitr::kable(runs[, c("model", "sample", "dir")])
+```

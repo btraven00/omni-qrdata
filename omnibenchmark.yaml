@@ -1,0 +1,6 @@
+entrypoints:
+  default: modules/agent.py
+  data: modules/data.py
+  agent: modules/agent.py
+  score: modules/score.py
+  collect: modules/collect.py

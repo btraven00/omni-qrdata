@@ -1,0 +1,19 @@
+[workspace]
+name = "omni-qrdata"
+channels = ["conda-forge"]
+platforms = ["linux-64"]
+
+[dependencies]
+python = "3.12.*"
+git = "*"
+apptainer = "*"
+
+[pypi-dependencies]
+# main, pinned: api 0.8.0
+omnibenchmark = { git = "https://github.com/omnibenchmark/omnibenchmark.git", rev = "e8012db48972b12950eff030154dfe0c9f6b8680" }
+
+[tasks]
+validate = "ob validate plan benchmark.yaml"
+# --dirty: the modules are this checkout (url: .). Extra arguments go after the task: pixi run bench -- ...
+bench = "ob run benchmark.yaml --dirty --cores 4"
+selftest = "python modules/score.py --selftest"

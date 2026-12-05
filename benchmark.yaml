@@ -1,0 +1,84 @@
+id: qrdata
+name: QRData in a sealed room
+description: >
+  QRData (Liu et al., ACL Findings 2024): statistical and causal reasoning over small data files.
+  Each agent answers the questions inside a swissroom room; the answer key never enters the agent stage.
+benchmarker: "ben"
+version: "0.1.0"
+api_version: "0.8.0"
+
+software_backend: apptainer
+software_environments:
+  swissroom:
+    description: swissroom with bubblewrap, strace, uv (built from the swissroom Dockerfile)
+    apptainer: docker://ghcr.io/btraven00/swissroom:main  # pin a commit tag (sha-...) before publishing results
+  report:
+    description: python3, quarto, R with knitr and ggplot2
+    apptainer: docker://rocker/verse:4.4.2
+
+# All modules live in this repository (url: .), one entrypoint each: see omnibenchmark.yaml.
+# Local paths need `ob run --dirty`; to publish, replace `.` by the repository URL and pin the commit.
+stages:
+  - id: data
+    modules:
+      - id: qrdata
+        software_environment: swissroom
+        repository: {url: ., commit: HEAD, entrypoint: data}
+        parameters:
+          - n: 5        # questions sampled; 0 = all 411
+            seed: 0
+    outputs:
+      - {id: questions, path: questions.json}   # what the agent sees: no answers
+      - {id: files, path: files.zip}            # the data files of those questions
+      - {id: key, path: key.json}               # the answers: read by `score` only
+
+  - id: agent
+    inputs: [questions, files]
+    # More cores than `ob run --cores` ever gives: Snakemake then hands a job all of them, so agent jobs
+    # run one at a time (one model session at a time, no shared rate limit, comparable timings).
+    resources: {cores: 1024}
+    modules:
+      - id: swissroom
+        software_environment: swissroom
+        repository: {url: ., commit: HEAD, entrypoint: agent}
+        parameters:
+          - harness: fake           # offline: always answers 0
+            model: always-zero
+            python_packages: none
+          - harness: claude         # needs HARNESS_BIN and a credential: see README
+            model: [claude-sonnet-5-5, claude-haiku-5-5]
+            python_packages: "pandas,numpy,scipy,statsmodels,scikit-learn"
+    outputs:
+      - {id: answers, path: answers.jsonl}
+
+  - id: score
+    inputs: [key, answers]
+    modules:
+      - id: qrdata_rule
+        software_environment: swissroom
+        repository: {url: ., commit: HEAD, entrypoint: score}
+    outputs:
+      - {id: scores, path: scores.jsonl}
+
+  - id: metrics
+    gather: {from: scores, path: metrics}
+    modules:
+      - id: collect
+        software_environment: swissroom
+        repository: {url: ., commit: HEAD, entrypoint: collect}
+    outputs:
+      - {id: runs_tsv, path: runs.tsv}            # one row per data x agent node
+      - {id: questions_tsv, path: questions.tsv}  # one row per question of each
+
+  - id: report
+    gather: {from: [runs_tsv, questions_tsv], path: reports}
+    modules:
+      - id: quarto
+        software_environment: report
+        repository:
+          url: https://github.com/omnibenchmark/omni-quarto-report.git
+          commit: 56c44f7280e8c60730476fcc29d4ff14376b9e76
+        parameters:
+          - template: report.Rmd
+    outputs:
+      - {id: report_html, path: report.html}
