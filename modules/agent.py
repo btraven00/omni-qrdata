@@ -79,7 +79,7 @@ else:
 env = None if a.room_env == "none" else pixi_environment(answers.parent.parent / "envs", Path(__file__).parent.parent / a.room_env)
 rules = RULES + ("\n" + env.describe() if env else "")
 
-rows = []
+rows, unreachable = [], 0
 with zipfile.ZipFile(a.files) as z:
     for q in json.loads(Path(a.questions).read_text()):
         i = q["index"]
@@ -103,6 +103,14 @@ with zipfile.ZipFile(a.files) as z:
             pred = str(ans.get("answer"))
         except (OSError, ValueError, AttributeError):
             ans, pred = {}, None  # no answer file, or not the JSON object asked for
+        log = (out / "session.log").read_text(errors="replace") if (out / "session.log").exists() else ""
+        if pred is None and not error and '"provider.transport"' in log:  # opencode: the model endpoint was unreachable
+            error = "model endpoint unreachable (provider.transport error in session.log)"
+            unreachable += 1
+            if unreachable == 2:  # twice in a row: every further question would fail too, and count as wrong
+                raise SystemExit(f"✗ {error}, on two questions in a row; see {out}")
+        else:
+            unreachable = 0
         check = task.check(out)
         summary = json.loads((out / "summary.json").read_text()) if (out / "summary.json").exists() else {}
         usage = json.loads((out / "tools.json").read_text()).get("usage", {}) if (out / "tools.json").exists() else {}

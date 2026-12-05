@@ -47,7 +47,7 @@ stages:
             room_env: none
             rep: 1
           - harness: claude         # needs HARNESS_BIN and a credential: see README
-            model: [claude-sonnet-5-5, claude-haiku-5-5]
+            model: [claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5]
             room_env: room/pixi.toml   # Python and R with pandas, scipy, statsmodels, dplyr, ...
             rep: &reps [1, 2, 3]       # repetitions of every real agent: change them here
           - harness: opencode       # a local model on an OpenAI-compatible server; its key in LOCAL_LLM_API_KEY
