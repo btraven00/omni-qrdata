@@ -8,6 +8,7 @@ for claude, the variable named by --pass-env for opencode."""
 import argparse
 import json
 import os
+import shutil
 import sys
 import zipfile
 from pathlib import Path
@@ -61,7 +62,8 @@ ap.add_argument("--room_env", default="none", help="pixi manifest of what the ag
 a, _ = ap.parse_known_args()
 answers = Path(dict(o.split("=", 1) for o in a.output)["answers"])
 runs = answers.parent / "runs"
-runs.mkdir(exist_ok=True)
+shutil.rmtree(runs, ignore_errors=True)  # a rerun of this job: its old evidence would mix with the new
+runs.mkdir()
 
 if a.harness == "fake":
     (runs / "bin").mkdir(exist_ok=True)

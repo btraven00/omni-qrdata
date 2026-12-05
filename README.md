@@ -12,7 +12,7 @@ One repository holds the plan and every module (`repository: {url: .}`, entrypoi
 | `data` | `modules/data.py` | downloads QRData at a pinned commit, samples questions; writes them without answers, their data files, and the key apart | `n`, `seed`, `type` |
 | `agent` | `modules/agent.py` | one room per question; evidence of each in `runs/` next to `answers.jsonl` | `harness`, `model`, `base-url`, `pass-env`, `allow`, `room_env`, `rep` |
 | `score` | `modules/score.py` | QRData's rule: a number within 3% of the key, or the keyed choice | |
-| `metrics` | `modules/collect.py` | gathers all scores into `out/metrics/runs.tsv` and `questions.tsv` | |
+| `results` | `modules/collect.py` | gathers all scores into `out/results/runs.tsv` and `questions.tsv` | |
 | `benchhub` | [omni-benchhub](https://github.com/omnibenchmark/omni-benchhub) | the same scores as a [BenchHub](https://github.com/SydneyBioX/BenchHub) `BenchmarkInsights` table: `out/benchhub/evalSummary.csv`, `metadata.csv` | `metrics`, `evidence`, `method_label` |
 | `report` | [omni-quarto-report](https://github.com/omnibenchmark/omni-quarto-report) | renders `report.Rmd` to `out/reports/report.html` | `template` |
 
@@ -58,7 +58,7 @@ tag.
 ## Inspect the runs
 
 Every question leaves a run folder with the transcript, the system-call trace, the network log and the agent's files:
-`out/data.<hash>/agent.swissroom.<hash>/runs/q<index>/`. `out/metrics/runs.tsv` and the last table of the report say
+`out/data.<hash>/agent.swissroom.<hash>/runs/q<index>/`. `out/results/runs.tsv` and the last table of the report say
 which folder belongs to which agent and repetition (column `dir`); `parameters.json` in the agent folder says it too.
 
 `scripts/runs.py` lists the agent jobs (harness, model, repetition, questions done), asks which ones, and hands their

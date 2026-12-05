@@ -68,8 +68,8 @@ stages:
     outputs:
       - {id: scores, path: scores.jsonl}
 
-  - id: metrics
-    gather: {from: scores, path: metrics}
+  - id: results
+    gather: {from: scores, path: results}
     modules:
       - id: collect
         software_environment: swissroom
