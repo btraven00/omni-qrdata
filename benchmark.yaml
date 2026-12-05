@@ -10,7 +10,7 @@ api_version: "0.8.0"
 software_backend: apptainer
 software_environments:
   swissroom:
-    description: swissroom with bubblewrap, strace, uv (built from the swissroom Dockerfile)
+    description: swissroom with bubblewrap, strace, pixi (built from the swissroom Dockerfile)
     apptainer: docker://ghcr.io/btraven00/swissroom:main  # pin a commit tag (sha-...) before publishing results
   report:
     description: python3, quarto, R with knitr and ggplot2
@@ -44,10 +44,10 @@ stages:
         parameters:
           - harness: fake           # offline: always answers 0
             model: always-zero
-            python_packages: none
+            room_env: none
           - harness: claude         # needs HARNESS_BIN and a credential: see README
             model: [claude-sonnet-5-5, claude-haiku-5-5]
-            python_packages: "pandas,numpy,scipy,statsmodels,scikit-learn"
+            room_env: room/pixi.toml   # Python and R with pandas, scipy, statsmodels, dplyr, ...
     outputs:
       - {id: answers, path: answers.jsonl}
 

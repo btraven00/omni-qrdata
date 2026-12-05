@@ -11,15 +11,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-# Apptainer mounts its root "unbindable", and bubblewrap cannot bind from it. A private copy of the mount table
-# lifts that. ponytail: belongs in swissroom's Room; move it there when a second caller needs it.
-if not os.environ.get("QR_UNSHARED") and any(
-        l.split()[4] == "/" and "unbindable" in l.split(" - ")[0] for l in open("/proc/self/mountinfo")):
-    os.environ["QR_UNSHARED"] = "1"
-    os.execvp("unshare", ["unshare", "--user", "--map-current-user", "--mount", "--propagation", "private",
-                          sys.executable, *sys.argv])
-
-from swissroom import Harness, Net, Room, RoomError, Task, claude, environment, opencode
+from swissroom import Harness, Net, Room, RoomError, Task, claude, opencode, pixi_environment
 from swissroom.harness import claude_events
 
 # Prompt, schema and stand-in agent as in swissroom's examples/qrdata/run.py.
@@ -61,7 +53,8 @@ ap.add_argument("--files", required=True)
 ap.add_argument("--harness", choices=["fake", "claude", "opencode"], default="fake")
 ap.add_argument("--model", default="claude-sonnet-5-5")
 ap.add_argument("--allow", default="api.anthropic.com", help="hosts the room may reach, comma-separated; never GitHub: the key is there")
-ap.add_argument("--python_packages", default="none", help="comma-separated, installed for the agent; none = Debian's bare python3")
+ap.add_argument("--room_env", default="none", help="pixi manifest of what the agent finds installed, relative to this "
+                                                    "repository; none = Debian's bare python3")
 a, _ = ap.parse_known_args()
 answers = Path(dict(o.split("=", 1) for o in a.output)["answers"])
 runs = answers.parent / "runs"
@@ -78,8 +71,9 @@ else:
     net = Net(allow=a.allow.split(","))
     creds = ["ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"] if a.harness == "claude" else ["SWIFTSERVE_API_KEY"]
 
-# ponytail: one environment per node (about a minute and 300 MB each); share a cache folder if nodes multiply
-env = None if a.python_packages == "none" else environment(runs / "envs", python=a.python_packages.split(","))
+# Built once per manifest + lock in the data node's folder and shared by the agent nodes below it.
+# ponytail: no lock around the build; agent jobs are serial (resources in the plan). Lock it if that changes.
+env = None if a.room_env == "none" else pixi_environment(answers.parent.parent / "envs", Path(__file__).parent.parent / a.room_env)
 rules = RULES + ("\n" + env.describe() if env else "")
 
 rows = []
@@ -108,9 +102,17 @@ with zipfile.ZipFile(a.files) as z:
             ans, pred = {}, None  # no answer file, or not the JSON object asked for
         check = task.check(out)
         summary = json.loads((out / "summary.json").read_text()) if (out / "summary.json").exists() else {}
+        usage = json.loads((out / "tools.json").read_text()).get("usage", {}) if (out / "tools.json").exists() else {}
+        langs = {k: v.get("lines", 0) for k, v in (summary.get("languages") or {}).items()}
         rows.append({"index": i, "answer": pred, "recognised": (ans.get("recognised") or {}).get("seen"),
                      "steps": len(ans.get("steps") or []), "schema_errors": len(check["schema_errors"]),
                      "cost_usd": summary.get("cost_usd") or 0, "actions": (summary.get("actions") or {}).get("total", 0),
+                     "input_tokens": usage.get("input_tokens", 0), "output_tokens": usage.get("output_tokens", 0),
+                     "cache_tokens": usage.get("cache_read_input_tokens", 0) + usage.get("cache_creation_input_tokens", 0),
+                     "seconds": round((usage.get("duration_ms") or 0) / 1000, 1),
+                     "language": max(langs, key=langs.get) if langs else None,  # the one with most lines of code run
+                     "code_lines": sum(langs.values()),
+                     "libraries": sorted({f"{l['language']}:{l['name']}" for l in summary.get("libraries") or []}),
                      "error": error, "run": str(out.relative_to(answers.parent))})
 
 answers.write_text("".join(json.dumps(r) + "\n" for r in rows))

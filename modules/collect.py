@@ -5,6 +5,7 @@ Runs are labelled from the lineage (the parameters of the data and agent nodes),
 import argparse
 import csv
 import json
+from collections import Counter
 from pathlib import Path
 
 ap = argparse.ArgumentParser()
@@ -22,7 +23,7 @@ runs, questions = [], []
 for m in json.loads(Path(a.from_files).read_text())["members"]:
     stage = {l["stage"]: l["parameters"] or {} for l in m["lineage"]}
     label = {"harness": stage["agent"].get("harness"), "model": stage["agent"].get("model"),
-             "python_packages": stage["agent"].get("python_packages"),
+             "room_env": stage["agent"].get("room_env"),
              "n": stage["data"].get("n"), "seed": stage["data"].get("seed")}
     rows = [json.loads(l) for l in Path(m["files"]["scores"]).read_text().splitlines()]
     runs.append({**label, "questions": len(rows), "answered": sum(r["answer"] is not None for r in rows),
@@ -32,9 +33,16 @@ for m in json.loads(Path(a.from_files).read_text())["members"]:
                  "recognised": sum(r["recognised"] == "yes" for r in rows),
                  "errors": sum(bool(r["error"]) for r in rows),
                  "actions": sum(r["actions"] for r in rows), "cost_usd": round(sum(r["cost_usd"] for r in rows), 4),
+                 **{k: sum(r[k] for r in rows) for k in ("input_tokens", "output_tokens", "cache_tokens", "code_lines")},
+                 "seconds": round(sum(r["seconds"] for r in rows), 1),
+                 # preferred: the main language of most questions; libraries: distinct ones over the run
+                 "language": (Counter(r["language"] for r in rows if r["language"]).most_common(1) or [("", 0)])[0][0],
+                 "libraries": len({l for r in rows for l in r["libraries"]}),
                  "dir": m["dir"]})
     questions += [{**label, **{k: r[k] for k in ("index", "type", "gold", "answer", "correct", "recognised",
-                                                  "steps", "actions", "cost_usd", "error")}} for r in rows]
+                                                  "steps", "actions", "cost_usd", "input_tokens", "output_tokens",
+                                                  "cache_tokens", "seconds", "language", "code_lines", "error")},
+                   "libraries": ",".join(r["libraries"])} for r in rows]
 
 for path, table in ((out["runs_tsv"], runs), (out["questions_tsv"], questions)):
     with open(path, "w", newline="") as f:

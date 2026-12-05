@@ -45,6 +45,6 @@ rows = [json.loads(l) for l in Path(a.answers).read_text().splitlines()]
 assert {str(r["index"]) for r in rows} == set(key), "answers and key cover different questions"
 for r in rows:
     k = key[str(r["index"])]
-    r.update(type=k["type"], gold=k["answer"], correct=score(k["type"], k["answer"], r["answer"]))
+    r.update(type=k["type"], gold=k["answer"], correct=int(score(k["type"], k["answer"], r["answer"])))  # 0/1: reads the same in R and Python
 Path(out["scores"]).write_text("".join(json.dumps(r) + "\n" for r in rows))
 print(f"{sum(r['correct'] for r in rows)} of {len(rows)} correct")

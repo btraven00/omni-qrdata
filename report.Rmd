@@ -16,6 +16,8 @@ runs <- read.delim(m$inputs$runs_tsv[1])
 qs <- read.delim(m$inputs$questions_tsv[1], quote = "")
 runs$sample <- sprintf("n=%s seed=%s", runs$n, runs$seed)
 qs$sample <- sprintf("n=%s seed=%s", qs$n, qs$seed)
+runs$agent <- paste(runs$harness, runs$model)  # an agent is a harness driving a model
+qs$agent <- paste(qs$harness, qs$model)
 theme_set(theme_minimal(base_size = 13))
 ```
 
@@ -35,9 +37,9 @@ ggplot(runs, aes(accuracy, model, fill = sample)) +
 ```
 
 ```{r}
-knitr::kable(runs[, c("harness", "model", "sample", "questions", "answered", "correct", "accuracy",
+knitr::kable(runs[, c("harness", "model", "room_env", "sample", "questions", "answered", "correct", "accuracy",
                       "accuracy_numerical", "accuracy_multiple_choice", "recognised", "errors", "actions", "cost_usd")],
-             col.names = c("harness", "model", "sample", "questions", "answered", "correct", "accuracy",
+             col.names = c("harness", "model", "room environment", "sample", "questions", "answered", "correct", "accuracy",
                            "numerical", "multiple choice", "recognised", "errors", "actions", "cost (USD)"))
 ```
 
@@ -47,17 +49,56 @@ knitr::kable(runs[, c("harness", "model", "sample", "questions", "answered", "co
 
 ```{r}
 #| fig-height: 4
-ggplot(qs, aes(factor(index), model, fill = correct)) +
+ggplot(qs, aes(factor(index), model, fill = factor(correct, c(1, 0), c("correct", "wrong")))) +
   geom_tile(colour = "white", linewidth = 1) +
   facet_grid(sample ~ type, scales = "free_x", space = "free_x") +
-  scale_fill_manual(values = c("TRUE" = "#2a9d8f", "FALSE" = "#d1495b", "True" = "#2a9d8f", "False" = "#d1495b"),
-                    labels = c("TRUE" = "correct", "FALSE" = "wrong", "True" = "correct", "False" = "wrong")) +
+  scale_fill_manual(values = c(correct = "#2a9d8f", wrong = "#d1495b"), drop = FALSE) +
   labs(x = "QRData question index", y = NULL, fill = NULL)
 ```
 
 ```{r}
 knitr::kable(qs[, c("model", "sample", "index", "type", "gold", "answer", "correct", "recognised", "steps", "actions", "cost_usd", "error")],
              row.names = FALSE)
+```
+
+## How each agent worked
+
+Per run: tokens and cost as the harness reported them, wall time, and what the agent ran in the room (from the
+system-call trace and the code it executed, not from what it said).
+
+```{r}
+per_q <- function(x) round(x / runs$questions, 1)
+knitr::kable(data.frame(
+  agent = runs$agent, sample = runs$sample,
+  `cost (USD)` = runs$cost_usd, `cost per question` = round(runs$cost_usd / runs$questions, 4),
+  `input tokens` = runs$input_tokens, `output tokens` = runs$output_tokens, `cached tokens` = runs$cache_tokens,
+  `output tokens per question` = per_q(runs$output_tokens),
+  `seconds per question` = per_q(runs$seconds), `actions per question` = per_q(runs$actions),
+  check.names = FALSE), format.args = list(big.mark = ","))
+```
+
+```{r}
+knitr::kable(data.frame(
+  agent = runs$agent, sample = runs$sample, `preferred language` = runs$language,
+  `lines of code per question` = per_q(runs$code_lines), `distinct libraries` = runs$libraries,
+  check.names = FALSE))
+```
+
+The preferred language is the one an agent wrote most lines in, for most of its questions. Questions by main language:
+
+```{r}
+qs$language[is.na(qs$language) | qs$language == ""] <- "(no code)"
+knitr::kable(as.data.frame.matrix(table(paste(qs$agent, qs$sample), qs$language)))
+```
+
+Libraries loaded, by the number of questions each agent used them in:
+
+```{r}
+libs <- do.call(rbind, lapply(seq_len(nrow(qs)), function(i) {
+  l <- strsplit(as.character(qs$libraries[i]), ",")[[1]]
+  if (length(l) && !is.na(l[1])) data.frame(agent = paste(qs$agent[i], qs$sample[i]), library = l)
+}))
+if (is.null(libs)) cat("No libraries were loaded.") else knitr::kable(as.data.frame.matrix(table(libs$library, libs$agent)))
 ```
 
 ## Where the runs are
