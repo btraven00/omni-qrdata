@@ -110,7 +110,7 @@ knitr::kable(runs[, c("harness", "model", "room_env", "sample", "rep", "question
 ```{r}
 #| fig-height: 4
 # colour: the share of an agent's repetitions that got the question right
-share <- aggregate(correct ~ agent + sample + type + index, qs, mean)
+share <- aggregate(correct ~ agent + sample + category + type + index, qs, mean)
 ggplot(share, aes(factor(index), agent, fill = correct)) +
   geom_tile(colour = "white", linewidth = 1) +
   facet_grid(sample ~ category + type, scales = "free_x", space = "free_x") +

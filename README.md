@@ -13,6 +13,7 @@ One repository holds the plan and every module (`repository: {url: .}`, entrypoi
 | `agent` | `modules/agent.py` | one room per question; evidence of each in `runs/` next to `answers.jsonl` | `harness`, `model`, `base-url`, `pass-env`, `allow`, `room_env`, `rep` |
 | `score` | `modules/score.py` | QRData's rule: a number within 3% of the key, or the keyed choice | |
 | `metrics` | `modules/collect.py` | gathers all scores into `out/metrics/runs.tsv` and `questions.tsv` | |
+| `benchhub` | [omni-benchhub](https://github.com/omnibenchmark/omni-benchhub) | the same scores as a [BenchHub](https://github.com/SydneyBioX/BenchHub) `BenchmarkInsights` table: `out/benchhub/evalSummary.csv`, `metadata.csv` | `metrics`, `evidence`, `method_label` |
 | `report` | [omni-quarto-report](https://github.com/omnibenchmark/omni-quarto-report) | renders `report.Rmd` to `out/reports/report.html` | `template` |
 
 The agent stage receives only the questions and the data files; the key is an input of `score` alone. Rooms cannot
@@ -24,7 +25,7 @@ Needs [pixi](https://pixi.sh); the environment has `ob` (omnibenchmark main, pin
 
 ```bash
 pixi run validate
-pixi run bench        # ob run plan.yaml --dirty --cores 4
+pixi run bench
 ```
 
 The `fake` agent needs nothing. Real agents need their program in a folder per harness, as real files (not links),
@@ -51,19 +52,26 @@ per run directory and shared.
 Agent jobs never overlap: the `agent` stage asks for more cores than `--cores` gives, so each job takes them all.
 Scoring and the rest run in parallel.
 
-`--dirty` is needed because the modules are this checkout. To publish results, replace `url: .` by the repository
-URL, pin `commit`, and pin the swissroom image to a `sha-` tag.
+To publish results, replace `url: .` by the repository URL, pin `commit`, and pin the swissroom image to a `sha-`
+tag.
 
-## Without a registry
+## Inspect the runs
 
-To test against a local build of the swissroom image, point the environment at a SIF file or an unpacked image:
+Every question leaves a run folder with the transcript, the system-call trace, the network log and the agent's files:
+`out/data.<hash>/agent.swissroom.<hash>/runs/q<index>/`. `out/metrics/runs.tsv` and the last table of the report say
+which folder belongs to which agent and repetition (column `dir`); `parameters.json` in the agent folder says it too.
+
+`scripts/runs.py` lists the agent jobs (harness, model, repetition, questions done), asks which ones, and hands their
+runs to swissroom. It needs only [uv](https://docs.astral.sh/uv/), which fetches swissroom for it, and it works while
+the benchmark is running:
 
 ```bash
-docker build -t swissroom:dev ../swissroom
-apptainer build .test/swissroom.sif docker-daemon://swissroom:dev
-sed 's#docker://ghcr.io/btraven00/swissroom:main#.test/swissroom.sif#' plan.yaml > plan_local.yaml
-pixi run ob run plan_local.yaml --dirty --cores 4
+scripts/runs.py            # swissroom-evidence: tools, programs, libraries and tokens per question, as a table
+scripts/runs.py --browser  # swissroom-watch: opens the picked job's runs as notebooks in the browser
 ```
+
+The viewer shows what the agent was given, then every prompt, message, command and result, with the scripts it
+wrote, the hosts it tried to reach and the libraries it loaded.
 
 ## Licence and citation
 

@@ -5,3 +5,4 @@ out/
 __pycache__/
 harness/
 plan_local.yaml
+plan_test.yaml

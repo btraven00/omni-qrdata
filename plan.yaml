@@ -78,6 +78,23 @@ stages:
       - {id: runs_tsv, path: runs.tsv}            # one row per data x agent node
       - {id: questions_tsv, path: questions.tsv}  # one row per question of each
 
+  # The same scores as a BenchHub BenchmarkInsights table (datasetID, method, evidence, metric, result): out/benchhub/
+  - id: benchhub
+    gather: {from: scores, path: benchhub}
+    modules:
+      - id: benchmark_insights
+        software_environment: swissroom
+        repository:
+          url: https://github.com/omnibenchmark/omni-benchhub.git
+          commit: e01a15e8cb692d42219fc376fb67f7939e590bc8
+        parameters:
+          - metrics: correct,seconds,cost_usd,output_tokens,actions
+            evidence: category
+            method_label: model
+    outputs:
+      - {id: eval_summary, path: evalSummary.csv}
+      - {id: metadata, path: metadata.csv}
+
   - id: report
     gather: {from: [runs_tsv, questions_tsv], path: reports}
     modules:
