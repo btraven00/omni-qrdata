@@ -1,0 +1,69 @@
+cff-version: 1.2.0
+message: >-
+  If you use this benchmark, cite the QRData paper (preferred citation below) and this repository.
+  The questions and data are QRData's; this repository only runs and scores them.
+title: "omni-qrdata: QRData as an omnibenchmark plan, with agents in swissroom rooms"
+type: software
+authors:
+  - alias: btraven
+    email: ben.uzh@proton.me
+repository-code: "https://github.com/btraven00/omni-qrdata"
+license: GPL-3.0-or-later
+version: 0.1.0
+preferred-citation:
+  type: conference-paper
+  title: "Are LLMs Capable of Data-based Statistical and Causal Reasoning? Benchmarking Advanced Quantitative Reasoning with Data"
+  authors:
+    - family-names: Liu
+      given-names: Xiao
+    - family-names: Wu
+      given-names: Zirui
+    - family-names: Wu
+      given-names: Xueqing
+    - family-names: Lu
+      given-names: Pan
+    - family-names: Chang
+      given-names: Kai-Wei
+    - family-names: Feng
+      given-names: Yansong
+  collection-title: "Findings of the Association for Computational Linguistics: ACL 2024"
+  collection-type: proceedings
+  conference:
+    name: "ACL 2024"
+    city: Bangkok
+    country: TH
+  publisher:
+    name: Association for Computational Linguistics
+  year: 2024
+  month: 8
+  start: 9215
+  end: 9235
+  doi: 10.18653/v1/2024.findings-acl.548
+  url: "https://aclanthology.org/2024.findings-acl.548/"
+references:
+  - type: data
+    title: "QRData: Quantitative Reasoning with Data"
+    authors:
+      - family-names: Liu
+        given-names: Xiao
+      - family-names: Wu
+        given-names: Zirui
+      - family-names: Wu
+        given-names: Xueqing
+      - family-names: Lu
+        given-names: Pan
+      - family-names: Chang
+        given-names: Kai-Wei
+      - family-names: Feng
+        given-names: Yansong
+    repository-code: "https://github.com/xxxiaol/QRData"
+    commit: de450af45ff7101b328bb064c6b475f73414a7ed
+    license: CC-BY-NC-4.0
+    notes: "Downloaded at this commit by modules/data.py; not redistributed here."
+  - type: software
+    title: swissroom
+    authors:
+      - alias: btraven
+    repository-code: "https://github.com/btraven00/swissroom"
+    url: "https://btraven00.github.io/swissroom/"
+    license: GPL-3.0-or-later

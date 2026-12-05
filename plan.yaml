@@ -50,10 +50,10 @@ stages:
             model: [claude-sonnet-5-5, claude-haiku-5-5]
             room_env: room/pixi.toml   # Python and R with pandas, scipy, statsmodels, dplyr, ...
             rep: &reps [1, 2, 3]       # repetitions of every real agent: change them here
-          - harness: opencode       # a local model on an OpenAI-compatible server; its key in SWIFTSERVE_API_KEY
+          - harness: opencode       # a local model on an OpenAI-compatible server; its key in LOCAL_LLM_API_KEY
             model: qwen3.8
             base-url: http://127.0.0.1:8001/v1
-            pass-env: SWIFTSERVE_API_KEY
+            pass-env: LOCAL_LLM_API_KEY
             room_env: room/pixi.toml
             rep: *reps
     outputs:

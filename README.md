@@ -36,7 +36,7 @@ cp -L "$(which claude)" harness/claude/claude
 cp -L /path/to/opencode harness/opencode/opencode
 export HARNESS_BIN=$PWD/harness
 export CLAUDE_CODE_OAUTH_TOKEN=...             # or ANTHROPIC_API_KEY: the claude rows
-export SWIFTSERVE_API_KEY=...                  # the opencode row: the variable named by its pass-env
+export LOCAL_LLM_API_KEY=...                  # the opencode row: the variable named by its pass-env
 pixi run bench
 ```
 
@@ -64,3 +64,8 @@ apptainer build .test/swissroom.sif docker-daemon://swissroom:dev
 sed 's#docker://ghcr.io/btraven00/swissroom:main#.test/swissroom.sif#' plan.yaml > plan_local.yaml
 pixi run ob run plan_local.yaml --dirty --cores 4
 ```
+
+## Licence and citation
+
+The code is GPL-3.0-or-later (`LICENSE`). The QRData questions and data are CC BY-NC 4.0, are not in this repository,
+and keep their own licence. To cite, see `CITATION.cff`: the QRData paper, the QRData repository and swissroom.
