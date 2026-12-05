@@ -22,25 +22,85 @@ theme_set(theme_minimal(base_size = 13))
 ```
 
 QRData ([Liu et al., 2024](https://github.com/xxxiaol/QRData)): statistical and causal reasoning over small data
-files. Each agent answered `r sum(runs$questions)` questions over `r nrow(runs)` runs, one swissroom room per
-question. An answer is correct when a number is within 3% of the key, or when it starts with the keyed choice.
+files. `r length(unique(runs$agent))` agents gave `r sum(runs$questions)` answers over `r nrow(runs)` runs (repetitions
+included), one swissroom room per question. An answer is correct when a number is within 3% of the key, or when it starts with the keyed choice.
 
 ## Accuracy
 
 ```{r}
 #| fig-height: 3.5
-ggplot(runs, aes(accuracy, model, fill = sample)) +
-  geom_col(position = position_dodge2(preserve = "single")) +
-  geom_text(aes(label = sprintf("%d/%d", correct, questions)), position = position_dodge2(width = 0.9, preserve = "single"), hjust = -0.15) +
-  scale_x_continuous(limits = c(0, 1.1), breaks = seq(0, 1, 0.25), labels = scales::percent) +
-  labs(x = "correct", y = NULL, fill = NULL)
+# bar: mean over repetitions; points: each repetition
+ggplot(runs, aes(accuracy, agent, colour = sample, fill = sample)) +
+  stat_summary(fun = mean, geom = "col", alpha = 0.45, colour = NA, position = position_dodge2(preserve = "single")) +
+  geom_point(size = 2.5, position = position_dodge2(width = 0.9, preserve = "single")) +
+  scale_x_continuous(limits = c(0, 1), breaks = seq(0, 1, 0.25), labels = scales::percent) +
+  labs(x = "correct", y = NULL, fill = NULL, colour = NULL)
 ```
 
 ```{r}
-knitr::kable(runs[, c("harness", "model", "room_env", "sample", "questions", "answered", "correct", "accuracy",
-                      "accuracy_numerical", "accuracy_multiple_choice", "recognised", "errors", "actions", "cost_usd")],
-             col.names = c("harness", "model", "room environment", "sample", "questions", "answered", "correct", "accuracy",
-                           "numerical", "multiple choice", "recognised", "errors", "actions", "cost (USD)"))
+agg <- function(f) aggregate(accuracy ~ agent + sample, runs, f)
+s <- merge(merge(agg(length), agg(mean), by = c("agent", "sample")), merge(agg(min), agg(max), by = c("agent", "sample")), by = c("agent", "sample"))
+s <- merge(s, aggregate(cbind(cost_usd, seconds) ~ agent + sample, runs, mean), by = c("agent", "sample"))
+knitr::kable(s, digits = c(0, 0, 0, 3, 3, 3, 3, 1),
+             col.names = c("agent", "sample", "repetitions", "mean accuracy", "lowest", "highest", "mean cost per run (USD)", "mean seconds per run"))
+```
+
+### Accuracy against time
+
+One point per run (repetition); time is the harness's own wall time, averaged per question.
+
+```{r}
+#| fig-height: 4
+ggplot(runs, aes(seconds / questions, accuracy, colour = agent, shape = sample)) +
+  geom_point(size = 3.5, alpha = 0.8) +
+  scale_y_continuous(limits = c(0, 1), labels = scales::percent) +
+  expand_limits(x = 0) +
+  labs(x = "seconds per question", y = "correct", colour = NULL, shape = NULL)
+```
+
+### By category
+
+QRData has 411 questions in two categories, statistics (142) and causality (269), each with numerical (163 in all)
+and multiple-choice (248) questions, and 56 finer keywords. Shown as correct / answered over all repetitions; a
+slice has few questions per cell.
+
+```{r}
+cell <- function(d) if (nrow(d)) sprintf("%d/%d (%.0f%%)", sum(d$correct), nrow(d), 100 * mean(d$correct)) else "-"
+breakdown <- function(by) {
+  groups <- sort(unique(by))
+  t <- do.call(rbind, lapply(split(seq_len(nrow(qs)), paste(qs$agent, qs$sample)), function(i)
+    data.frame(agent = qs$agent[i[1]], sample = qs$sample[i[1]],
+               t(sapply(groups, function(g) cell(qs[i[by[i] == g], ]))), check.names = FALSE)))
+  names(t)[-(1:2)] <- groups
+  knitr::kable(t, row.names = FALSE)
+}
+breakdown(qs$category)
+breakdown(paste(qs$category, gsub("_", " ", qs$type), sep = ", "))
+```
+
+By keyword (a question can carry several), for the keywords in this sample:
+
+```{r}
+kw <- do.call(rbind, lapply(seq_len(nrow(qs)), function(i) {
+  k <- strsplit(as.character(qs$keywords[i]), ";")[[1]]
+  if (length(k) && !is.na(k[1])) data.frame(agent = qs$agent[i], keyword = k, correct = qs$correct[i])
+}))
+if (is.null(kw)) cat("No keywords.") else {
+  a <- aggregate(correct ~ keyword + agent, kw, function(x) sprintf("%d/%d", sum(x), length(x)))
+  w <- reshape(a, idvar = "keyword", timevar = "agent", direction = "wide")
+  names(w) <- sub("^correct\\.", "", names(w))
+  knitr::kable(w[order(-table(kw$keyword)[w$keyword]), ], row.names = FALSE)
+}
+```
+
+Every run:
+
+```{r}
+knitr::kable(runs[, c("harness", "model", "room_env", "sample", "rep", "questions", "answered", "correct", "accuracy",
+                      "accuracy_numerical", "accuracy_multiple_choice",
+                      "accuracy_statistics", "accuracy_causality", "recognised", "errors", "actions", "cost_usd")],
+             col.names = c("harness", "model", "room environment", "sample", "repetition", "questions", "answered", "correct", "accuracy",
+                           "numerical", "multiple choice", "statistics", "causality", "recognised", "errors", "actions", "cost (USD)"))
 ```
 
 `recognised` counts the questions where the agent said it had seen the dataset or question before.
@@ -49,15 +109,17 @@ knitr::kable(runs[, c("harness", "model", "room_env", "sample", "questions", "an
 
 ```{r}
 #| fig-height: 4
-ggplot(qs, aes(factor(index), model, fill = factor(correct, c(1, 0), c("correct", "wrong")))) +
+# colour: the share of an agent's repetitions that got the question right
+share <- aggregate(correct ~ agent + sample + type + index, qs, mean)
+ggplot(share, aes(factor(index), agent, fill = correct)) +
   geom_tile(colour = "white", linewidth = 1) +
-  facet_grid(sample ~ type, scales = "free_x", space = "free_x") +
-  scale_fill_manual(values = c(correct = "#2a9d8f", wrong = "#d1495b"), drop = FALSE) +
-  labs(x = "QRData question index", y = NULL, fill = NULL)
+  facet_grid(sample ~ category + type, scales = "free_x", space = "free_x") +
+  scale_fill_gradient(low = "#d1495b", high = "#2a9d8f", limits = c(0, 1), labels = scales::percent) +
+  labs(x = "QRData question index", y = NULL, fill = "repetitions\ncorrect")
 ```
 
 ```{r}
-knitr::kable(qs[, c("model", "sample", "index", "type", "gold", "answer", "correct", "recognised", "steps", "actions", "cost_usd", "error")],
+knitr::kable(qs[order(qs$index, qs$agent, qs$rep), c("agent", "sample", "rep", "index", "category", "type", "gold", "answer", "correct", "recognised", "steps", "actions", "cost_usd", "error")],
              row.names = FALSE)
 ```
 
@@ -69,7 +131,7 @@ system-call trace and the code it executed, not from what it said).
 ```{r}
 per_q <- function(x) round(x / runs$questions, 1)
 knitr::kable(data.frame(
-  agent = runs$agent, sample = runs$sample,
+  agent = runs$agent, sample = runs$sample, rep = runs$rep,
   `cost (USD)` = runs$cost_usd, `cost per question` = round(runs$cost_usd / runs$questions, 4),
   `input tokens` = runs$input_tokens, `output tokens` = runs$output_tokens, `cached tokens` = runs$cache_tokens,
   `output tokens per question` = per_q(runs$output_tokens),
@@ -79,7 +141,7 @@ knitr::kable(data.frame(
 
 ```{r}
 knitr::kable(data.frame(
-  agent = runs$agent, sample = runs$sample, `preferred language` = runs$language,
+  agent = runs$agent, sample = runs$sample, rep = runs$rep, `preferred language` = runs$language,
   `lines of code per question` = per_q(runs$code_lines), `distinct libraries` = runs$libraries,
   check.names = FALSE))
 ```
@@ -107,5 +169,5 @@ The transcript, system-call trace and network log of every question are under `r
 (open them with `swissroom-watch`):
 
 ```{r}
-knitr::kable(runs[, c("model", "sample", "dir")])
+knitr::kable(runs[, c("agent", "sample", "rep", "dir")])
 ```

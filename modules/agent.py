@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Answer QRData questions, one swissroom room per question. Evidence of each run stays in runs/ next to the output.
 
-The harness binary comes from the folder named by HARNESS_BIN (bind it into the container); the credential from
-ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN (claude) or SWIFTSERVE_API_KEY (opencode)."""
+The harness programs are in HARNESS_BIN/<harness>/ (HARNESS_BIN/claude/claude, HARNESS_BIN/opencode/opencode), which
+must be visible in the container. Credentials come from the environment: ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN
+for claude, the variable named by --pass-env for opencode."""
 
 import argparse
 import json
@@ -11,7 +12,8 @@ import sys
 import zipfile
 from pathlib import Path
 
-from swissroom import Harness, Net, Room, RoomError, Task, claude, opencode, pixi_environment
+from swissroom import Harness, Room, RoomError, Task, pixi_environment
+from swissroom.cli import add_harness_args, harness_from_args
 from swissroom.harness import claude_events
 
 # Prompt, schema and stand-in agent as in swissroom's examples/qrdata/run.py.
@@ -50,9 +52,10 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--output", action="append", default=[])
 ap.add_argument("--questions", required=True)
 ap.add_argument("--files", required=True)
-ap.add_argument("--harness", choices=["fake", "claude", "opencode"], default="fake")
-ap.add_argument("--model", default="claude-sonnet-5-5")
-ap.add_argument("--allow", default="api.anthropic.com", help="hosts the room may reach, comma-separated; never GitHub: the key is there")
+# --harness --model --base-url --allow --forward --pass-env, as in every swissroom script. The default allowlist
+# is the model's server only: never GitHub, the key is there.
+add_harness_args(ap, harnesses=("fake", "claude", "opencode"))
+ap.add_argument("--rep", default="1", help="repetition: only tells apart runs that are otherwise the same")
 ap.add_argument("--room_env", default="none", help="pixi manifest of what the agent finds installed, relative to this "
                                                     "repository; none = Debian's bare python3")
 a, _ = ap.parse_known_args()
@@ -66,10 +69,8 @@ if a.harness == "fake":
     (runs / "bin" / "fake").chmod(0o755)
     h, net, creds = Harness("always-zero", runs / "bin", "fake", "fake", claude_events), None, []
 else:
-    bin = os.environ.get("HARNESS_BIN") or sys.exit("HARNESS_BIN is not set: the folder with the harness binary")
-    h = claude(a.model, Path(bin)) if a.harness == "claude" else opencode(a.model, Path(bin))
-    net = Net(allow=a.allow.split(","))
-    creds = ["ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"] if a.harness == "claude" else ["SWIFTSERVE_API_KEY"]
+    a.bin = Path(os.environ.get("HARNESS_BIN") or sys.exit("HARNESS_BIN is not set: the folder with claude/ and opencode/")) / a.harness
+    h, net, creds = harness_from_args(ap, a)
 
 # Built once per manifest + lock in the data node's folder and shared by the agent nodes below it.
 # ponytail: no lock around the build; agent jobs are serial (resources in the plan). Lock it if that changes.

@@ -32,6 +32,13 @@ data = zipfile.ZipFile(io.BytesIO(repo.read(root + "data.zip")))
 pool = [i for i, q in enumerate(qs) if not a.type or q["meta_data"]["question_type"] == a.type]
 ids = sorted(random.Random(a.seed).sample(pool, min(a.n or len(pool), len(pool))))
 
+def category(q) -> str:
+    """QRData's two halves: every question is tagged with exactly one of them."""
+    c = [k for k in q["meta_data"]["keywords"] if k in ("Statistics", "Causality")]
+    assert len(c) == 1, (q["meta_data"]["reference"], q["meta_data"]["keywords"])
+    return c[0].lower()
+
+
 questions, key = [], {}
 with zipfile.ZipFile(out["files"], "w", zipfile.ZIP_DEFLATED) as z:
     for i in ids:
@@ -39,7 +46,8 @@ with zipfile.ZipFile(out["files"], "w", zipfile.ZIP_DEFLATED) as z:
         questions.append({"index": i, "question": q["question"], "data_description": q["data_description"],
                           "data_files": q["data_files"], "type": q["meta_data"]["question_type"],
                           "reference": q["meta_data"]["reference"]})
-        key[i] = {"answer": q["answer"], "type": q["meta_data"]["question_type"]}
+        key[i] = {"answer": q["answer"], "type": q["meta_data"]["question_type"], "category": category(q),
+                  "keywords": [k for k in q["meta_data"]["keywords"] if k not in ("Statistics", "Causality")]}
         for name in q["data_files"]:
             if name not in z.namelist():
                 z.writestr(name, data.read(f"data/{name}"))

@@ -23,13 +23,15 @@ runs, questions = [], []
 for m in json.loads(Path(a.from_files).read_text())["members"]:
     stage = {l["stage"]: l["parameters"] or {} for l in m["lineage"]}
     label = {"harness": stage["agent"].get("harness"), "model": stage["agent"].get("model"),
-             "room_env": stage["agent"].get("room_env"),
+             "room_env": stage["agent"].get("room_env"), "rep": stage["agent"].get("rep", 1),
              "n": stage["data"].get("n"), "seed": stage["data"].get("seed")}
     rows = [json.loads(l) for l in Path(m["files"]["scores"]).read_text().splitlines()]
     runs.append({**label, "questions": len(rows), "answered": sum(r["answer"] is not None for r in rows),
                  "correct": sum(r["correct"] for r in rows), "accuracy": rate(rows),
                  "accuracy_numerical": rate([r for r in rows if r["type"] == "numerical"]),
                  "accuracy_multiple_choice": rate([r for r in rows if r["type"] == "multiple_choice"]),
+                 "accuracy_statistics": rate([r for r in rows if r["category"] == "statistics"]),
+                 "accuracy_causality": rate([r for r in rows if r["category"] == "causality"]),
                  "recognised": sum(r["recognised"] == "yes" for r in rows),
                  "errors": sum(bool(r["error"]) for r in rows),
                  "actions": sum(r["actions"] for r in rows), "cost_usd": round(sum(r["cost_usd"] for r in rows), 4),
@@ -39,10 +41,10 @@ for m in json.loads(Path(a.from_files).read_text())["members"]:
                  "language": (Counter(r["language"] for r in rows if r["language"]).most_common(1) or [("", 0)])[0][0],
                  "libraries": len({l for r in rows for l in r["libraries"]}),
                  "dir": m["dir"]})
-    questions += [{**label, **{k: r[k] for k in ("index", "type", "gold", "answer", "correct", "recognised",
+    questions += [{**label, **{k: r[k] for k in ("index", "type", "category", "gold", "answer", "correct", "recognised",
                                                   "steps", "actions", "cost_usd", "input_tokens", "output_tokens",
                                                   "cache_tokens", "seconds", "language", "code_lines", "error")},
-                   "libraries": ",".join(r["libraries"])} for r in rows]
+                   "libraries": ",".join(r["libraries"]), "keywords": ";".join(r["keywords"])} for r in rows]
 
 for path, table in ((out["runs_tsv"], runs), (out["questions_tsv"], questions)):
     with open(path, "w", newline="") as f:
