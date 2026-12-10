@@ -10,6 +10,7 @@ import json
 import os
 import shutil
 import sys
+import time
 import zipfile
 from pathlib import Path
 
@@ -91,13 +92,14 @@ with zipfile.ZipFile(a.files) as z:
             pack[Path(name).name].write_bytes(z.read(name))
         task = Task("qrdata", f"{q['data_description']}\n\n{q['question']}\n\n{rules}", SCHEMA, pack)
         room = Room(files=task.stage(stage), pass_env=creds, net=net, environment=env)
-        error = None
+        error, t0 = None, time.monotonic()
         try:
             room.run(h, task.turns, out, meta={"benchmark": "QRData", "index": i, "reference": q["reference"]})
         except RoomError as e:
             if not out.exists():  # the room never started (no credential): the next question would not either
                 raise SystemExit(f"✗ {e}")
             error = str(e)[:300]
+        wall = round(time.monotonic() - t0, 1)  # the whole room, the same clock for every harness
         try:
             ans = json.loads((out / "work" / "answer.json").read_text())
             pred = str(ans.get("answer"))
@@ -120,7 +122,8 @@ with zipfile.ZipFile(a.files) as z:
                      "cost_usd": summary.get("cost_usd") or 0, "actions": (summary.get("actions") or {}).get("total", 0),
                      "input_tokens": usage.get("input_tokens", 0), "output_tokens": usage.get("output_tokens", 0),
                      "cache_tokens": usage.get("cache_read_input_tokens", 0) + usage.get("cache_creation_input_tokens", 0),
-                     "seconds": round((usage.get("duration_ms") or 0) / 1000, 1),
+                     "seconds": wall,
+                     "harness_seconds": round((usage.get("duration_ms") or 0) / 1000, 1),  # its own clock; 0 if it has none
                      "language": max(langs, key=langs.get) if langs else None,  # the one with most lines of code run
                      "code_lines": sum(langs.values()),
                      "libraries": sorted({f"{l['language']}:{l['name']}" for l in summary.get("libraries") or []}),

@@ -47,7 +47,7 @@ knitr::kable(s, digits = c(0, 0, 0, 3, 3, 3, 3, 1),
 
 ### Accuracy against time
 
-One point per run (repetition); time is the harness's own wall time, averaged per question.
+One point per run (repetition); time is wall time of the whole room, measured by the benchmark and so the same clock for every harness, averaged per question.
 
 ```{r}
 #| fig-height: 4
